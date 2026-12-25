@@ -114,8 +114,8 @@
       dfAll: "All States",
       dfW2c: "Wrong→Correct (3,716)",
       dfC2w: "Correct→Wrong (245)",
-      dfC2c: "Correct→Correct",
-      dfW2w: "Wrong→Wrong",
+      dfC2c: "Correct→Correct (12,028)",
+      dfW2w: "Wrong→Wrong (1,427)",
       btnPlayOcc: "▶ Animate Sweep",
       m2RightTitle: "LiDAR Occlusion Cross-Section · Distance-Decay Simulator (Eq. 14)",
       btnNearWall: "Near Rim (d=1.8m)",
@@ -139,8 +139,7 @@
       ctrlFull: "Full DA-OVMap (Adaptive + ZHO vs. Raw Fixed)",
       ctrlIsoRaw: "Isolate Scale Only (All ZHO Off)",
       ctrlIsoZho: "Isolate Scale Only (All ZHO On)",
-      d3dTitle: "Live 3D Input Cloud",
-      d3dSub: "Drag to rotate · Points thin/thicken in real time",
+      d3dTitle: "Simulated 3D Input",
       dFixFine: "Fixed 0.10 m (Fine)",
       dFixCoarse: "Fixed 0.50 m (Coarse)",
       dOurs: "DA-OVMap Adaptive",
@@ -221,8 +220,8 @@
       dfAll: "全部状态",
       dfW2c: "错→对 (3,716)",
       dfC2w: "对→错 (245)",
-      dfC2c: "对→对",
-      dfW2w: "错→错",
+      dfC2c: "对→对 (12,028)",
+      dfW2w: "错→错 (1,427)",
       btnPlayOcc: "▶ 动态演示扫过",
       m2RightTitle: "LiDAR 遮挡峡谷剖面 · 距离衰减交互模拟器（Eq. 14）",
       btnNearWall: "紧邻边缘 (d=1.8m)",
@@ -246,8 +245,7 @@
       ctrlFull: "完整 DA-OVMap（自适应+零覆写 vs 固定原始）",
       ctrlIsoRaw: "仅隔离尺度选择（三者均关零覆写）",
       ctrlIsoZho: "仅隔离尺度选择（三者均开零覆写）",
-      d3dTitle: "实时 3D 输入点云",
-      d3dSub: "可拖拽旋转 · 拖动滑条实时变稀/变密",
+      d3dTitle: "模拟 3D 输入点云",
       dFixFine: "固定细网格 0.10 m",
       dFixCoarse: "固定粗网格 0.50 m",
       dOurs: "DA-OVMap 自适应",
@@ -1270,9 +1268,9 @@
         }
       }
       const keptExp = nOrig - nOw;
-      const expKeepPct = nOrig > 0 ? ((keptExp / nOrig) * 100).toFixed(1) : "100.0";
-      const expLostPct = nOrig > 0 ? ((nOw / nOrig) * 100).toFixed(1) : "0.0";
-      const zhoKeepPct = nOrig > 0 ? "100.0" : "—";
+      const hasOrig = nOrig > 0;
+      const expKeepPct = hasOrig ? ((keptExp / nOrig) * 100).toFixed(1) : null;
+      const expLostPct = hasOrig ? ((nOw / nOrig) * 100).toFixed(1) : null;
 
       const { ctx: sCtx, W, H } = setupHiDPICanvas(splitCv, SPLIT_W, SPLIT_H);
       const sx = Math.round(W * splitPct);
@@ -1298,24 +1296,26 @@
       sCtx.fillStyle = "#04201d"; sCtx.font = "700 12px sans-serif"; sCtx.textAlign = "center";
       sCtx.fillText("⇆", sx, H / 2 + 4); sCtx.textAlign = "left";
 
-      // Dynamic ROI-computed corner pills (updates live whenever the magnifier moves!)
+      // Dynamic ROI-computed corner pills (handles 0-original-pair empty regions cleanly!)
       sCtx.font = "700 11.2px 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif";
-      const leftTxt =
-        lang === "zh"
-          ? `点扩张 · 当前窗口被毁 ${nOw}/${nOrig} (${expLostPct}%)`
-          : `Point Expansion · ROI: ${nOw}/${nOrig} Lost (${expLostPct}%)`;
+      const leftTxt = !hasOrig
+        ? (lang === "zh" ? "点扩张 · 当前窗口无原始对应" : "Point Expansion · Empty ROI (0 pairs)")
+        : (lang === "zh"
+            ? `点扩张 · 当前窗口被毁 ${nOw}/${nOrig} (${expLostPct}%)`
+            : `Point Expansion · ROI: ${nOw}/${nOrig} Lost (${expLostPct}%)`);
       const lw = sCtx.measureText(leftTxt).width + 18;
       rrect(sCtx, 10, 10, lw, 25, 7);
-      sCtx.fillStyle = "rgba(180, 32, 36, 0.90)"; sCtx.fill();
+      sCtx.fillStyle = hasOrig ? "rgba(180, 32, 36, 0.90)" : "rgba(51, 65, 85, 0.92)"; sCtx.fill();
       sCtx.fillStyle = "#fff"; sCtx.fillText(leftTxt, 19, 26.5);
 
-      const rightTxt =
-        lang === "zh"
-          ? `零覆写 · 当前窗口保留 ${nOrig}/${nOrig} (${zhoKeepPct}%)`
-          : `Zero-Overwrite · ROI: ${nOrig}/${nOrig} Retained (${zhoKeepPct}%)`;
+      const rightTxt = !hasOrig
+        ? (lang === "zh" ? "零覆写 · 当前窗口无原始对应" : "Zero-Overwrite · Empty ROI (0 pairs)")
+        : (lang === "zh"
+            ? `零覆写 · 当前窗口保留 ${nOrig}/${nOrig} (100.0%)`
+            : `Zero-Overwrite · ROI: ${nOrig}/${nOrig} Retained (100.0%)`);
       const rwPill = sCtx.measureText(rightTxt).width + 18;
       rrect(sCtx, W - rwPill - 10, 10, rwPill, 25, 7);
-      sCtx.fillStyle = "rgba(13, 148, 136, 0.92)"; sCtx.fill();
+      sCtx.fillStyle = hasOrig ? "rgba(13, 148, 136, 0.92)" : "rgba(51, 65, 85, 0.92)"; sCtx.fill();
       sCtx.fillStyle = "#fff"; sCtx.fillText(rightTxt, W - rwPill - 1, 26.5);
 
       const { ctx: lCtx, W: LW, H: LH } = setupHiDPICanvas(loupeCv, LOUPE_W, LOUPE_H);
@@ -1350,19 +1350,23 @@
       drawGrid(322, false);
 
       lCtx.font = "700 11.6px 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif";
-      lCtx.fillStyle = "#fca5a5";
+      lCtx.fillStyle = hasOrig ? "#fca5a5" : "#94a3b8";
       lCtx.fillText(
-        lang === "zh"
-          ? `点扩张当前窗口：保留 ${keptExp}/${nOrig} (${expKeepPct}%)`
-          : `Point Expansion ROI: ${keptExp}/${nOrig} kept (${expKeepPct}%)`,
+        !hasOrig
+          ? (lang === "zh" ? "点扩张当前窗口：无原始有效对应 (0)" : "Point Expansion ROI: No original pairs (0)")
+          : (lang === "zh"
+              ? `点扩张当前窗口：保留 ${keptExp}/${nOrig} (${expKeepPct}%)`
+              : `Point Expansion ROI: ${keptExp}/${nOrig} kept (${expKeepPct}%)`),
         18,
         21
       );
-      lCtx.fillStyle = "#5eead4";
+      lCtx.fillStyle = hasOrig ? "#5eead4" : "#94a3b8";
       lCtx.fillText(
-        lang === "zh"
-          ? `零覆写当前窗口：保留 ${nOrig}/${nOrig} (${zhoKeepPct}%)`
-          : `Zero-Overwrite ROI: ${nOrig}/${nOrig} kept (${zhoKeepPct}%)`,
+        !hasOrig
+          ? (lang === "zh" ? "零覆写当前窗口：无原始有效对应 (0)" : "Zero-Overwrite ROI: No original pairs (0)")
+          : (lang === "zh"
+              ? `零覆写当前窗口：保留 ${nOrig}/${nOrig} (100.0%)`
+              : `Zero-Overwrite ROI: ${nOrig}/${nOrig} kept (100.0%)`),
         322,
         21
       );
@@ -1385,11 +1389,16 @@
         sxLeg += lCtx.measureText(lbl).width + 34;
       });
 
-      document.getElementById("helBadge").textContent = `${nOrig}/${nOrig} vs ${keptExp}/${nOrig}`;
-      document.getElementById("helTipBox").innerHTML =
-        lang === "zh"
-          ? `<strong>当前 24×6 窗口实时统计（144 像素）：</strong>原始有效对应 <strong>${nOrig}</strong> 个（空洞填补 ${nFilled} 个）。点扩张覆写丢失 <strong>${nOw}</strong> 个（保留率 ${expKeepPct}%），零覆写保留 <strong>${nOrig}/${nOrig}（本窗口 100% 保留）</strong>。拖动分界线或点击画面任意处移动放大镜。`
-          : `<strong>Live 24×6 ROI Statistics (144 px):</strong> <strong>${nOrig}</strong> original valid correspondences (${nFilled} filled holes). Point expansion overwrites <strong>${nOw}</strong> (${expKeepPct}% retained), whereas zero-overwrite preserves <strong>${nOrig}/${nOrig} (100% correspondences retained in this ROI)</strong>. Drag divider or click anywhere to relocate the ROI.`;
+      document.getElementById("helBadge").textContent = hasOrig
+        ? `${nOrig}/${nOrig} vs ${keptExp}/${nOrig}`
+        : (lang === "zh" ? "空窗口 (0 对应)" : "Empty ROI (0)");
+      document.getElementById("helTipBox").innerHTML = !hasOrig
+        ? (lang === "zh"
+            ? "<strong>当前窗口不存在原始有效对应</strong>，请点击画面中有建筑/树冠的区域移动放大镜，或点击「↺ 复位论文区域」。"
+            : "<strong>No original correspondences in this ROI.</strong> Move the inspection window to an occupied region, or click <em>↺ Fig.1 Roof</em>.")
+        : (lang === "zh"
+            ? `<strong>当前 24×6 窗口实时统计（144 像素）：</strong>原始有效对应 <strong>${nOrig}</strong> 个（空洞填补 ${nFilled} 个）。点扩张覆写丢失 <strong>${nOw}</strong> 个（保留率 ${expKeepPct}%），零覆写保留 <strong>${nOrig}/${nOrig}（本窗口 100% 保留）</strong>。拖动分界线或点击画面任意处移动放大镜。`
+            : `<strong>Live 24×6 ROI Statistics (144 px):</strong> <strong>${nOrig}</strong> original valid correspondences (${nFilled} filled holes). Point expansion overwrites <strong>${nOw}</strong> (${expKeepPct}% retained), whereas zero-overwrite preserves <strong>${nOrig}/${nOrig} (100% correspondences retained in this ROI)</strong>. Drag divider or click anywhere to relocate the ROI.`);
     }
     function ctxArcStroke(c) { c.fill(); c.strokeStyle = "#fff"; c.lineWidth = 2; c.stroke(); }
   }
@@ -1403,59 +1412,71 @@
     const cv = document.getElementById("occStageCanvas");
     const filterBar = document.getElementById("deltaFilterBar");
     const imgs = {};
+    let maskBytes = null, maskW = 0, maskH = 0;
     const deltaCache = new Map();
     const files = [
       ["A", "assets/qingdao_area4_uA.webp"],
       ["W", "assets/qingdao_area4_uW.webp"],
       ["delta", "assets/qingdao_area4_udelta.webp"],
+      ["deltaMask", "assets/qingdao_area4_udelta_mask.png"],
       ["rgb", "assets/qingdao_area4_uRGB.webp"],
       ["gt", "assets/qingdao_area4_uGT.webp"],
     ];
     files.forEach(([k, rel]) => {
       const im = new Image();
-      im.onload = () => { imgs[k] = im; renderOcc(); };
+      im.onload = () => {
+        imgs[k] = im;
+        if (k === "deltaMask") {
+          const mc = document.createElement("canvas");
+          mc.width = im.naturalWidth; mc.height = im.naturalHeight;
+          const mctx = mc.getContext("2d", { willReadFrequently: true });
+          mctx.drawImage(im, 0, 0);
+          maskBytes = mctx.getImageData(0, 0, mc.width, mc.height).data;
+          maskW = mc.width; maskH = mc.height;
+          deltaCache.clear();
+        }
+        renderOcc();
+      };
       im.src = assetUrl(rel);
     });
 
-    function getFilteredDeltaCanvas(im, mode) {
-      if (mode === "all") return im;
+    // Render exact pixel-accurate 4-state categorical map from the lossless PNG state mask
+    // Codes in qingdao_area4_udelta_mask.png: 0=bg, 64=c2c (12,028), 128=w2c (3,716), 192=c2w (245), 255=w2w (1,427)
+    function getFilteredDeltaCanvas(fallbackIm, mode) {
+      if (!maskBytes) return fallbackIm;
       if (deltaCache.has(mode)) return deltaCache.get(mode);
-      const fw = im.naturalWidth, fh = im.naturalHeight;
       const oc = document.createElement("canvas");
-      oc.width = fw; oc.height = fh;
-      const octx = oc.getContext("2d", { willReadFrequently: true });
-      octx.drawImage(im, 0, 0);
-      try {
-        const idata = octx.getImageData(0, 0, fw, fh);
-        const d = idata.data;
-        for (let i = 0; i < d.length; i += 4) {
-          const r = d[i], g = d[i + 1], b = d[i + 2];
-          // Skip bright off-white backdrop
-          if (r > 228 && g > 235 && b > 235) continue;
-          const isW2C = g > 75 && g > r + 24 && r < 95;
-          const isC2W = r > 130 && r > g + 45 && b < 115;
-          const isC2C = !isW2C && !isC2W && r >= 145 && g >= 155 && b >= 165;
-          const isW2W = !isW2C && !isC2W && !isC2C;
-          const keep =
-            (mode === "w2c" && isW2C) ||
-            (mode === "c2w" && isC2W) ||
-            (mode === "c2c" && isC2C) ||
-            (mode === "w2w" && isW2W);
-          if (keep) {
-            if (mode === "c2w") { d[i] = 225; d[i + 1] = 36; d[i + 2] = 48; }
-            else if (mode === "w2c") { d[i] = 10; d[i + 1] = 162; d[i + 2] = 118; }
+      oc.width = maskW; oc.height = maskH;
+      const octx = oc.getContext("2d");
+      const out = octx.createImageData(maskW, maskH);
+      const d = out.data;
+      const PAL = {
+        64: [183, 201, 211],  // c2c: cool light gray
+        128: [0, 143, 122],   // w2c: vivid teal-green
+        192: [212, 30, 58],   // c2w: vivid crimson
+        255: [107, 91, 149],  // w2w: muted slate-violet
+      };
+      const targetCode = mode === "c2c" ? 64 : mode === "w2c" ? 128 : mode === "c2w" ? 192 : mode === "w2w" ? 255 : -1;
+      const nPx = maskW * maskH;
+      for (let i = 0; i < nPx; i++) {
+        const p = i * 4;
+        const v = maskBytes[p];
+        if (v < 32) {
+          d[p] = 244; d[p + 1] = 247; d[p + 2] = 250; d[p + 3] = 255;
+        } else {
+          const code = v < 96 ? 64 : v < 160 ? 128 : v < 224 ? 192 : 255;
+          if (targetCode === -1 || code === targetCode) {
+            const c = PAL[code];
+            d[p] = c[0]; d[p + 1] = c[1]; d[p + 2] = c[2]; d[p + 3] = 255;
           } else {
-            const lum = r * 0.3 + g * 0.59 + b * 0.11;
-            const m = Math.round(lum * 0.25 + 236 * 0.75);
-            d[i] = m; d[i + 1] = m; d[i + 2] = Math.min(255, m + 4);
+            // Softly fade non-selected states into subtle neutral silhouette
+            d[p] = 224; d[p + 1] = 230; d[p + 2] = 236; d[p + 3] = 255;
           }
         }
-        octx.putImageData(idata, 0, 0);
-        deltaCache.set(mode, oc);
-        return oc;
-      } catch (_err) {
-        return im;
       }
+      octx.putImageData(out, 0, 0);
+      deltaCache.set(mode, oc);
+      return oc;
     }
 
     function updateOccCaption() {
@@ -1466,8 +1487,8 @@
           zh: "<strong>Fig. 5 青岛局部无 2D 观测框选区准确率（17,416 体素，非整街区 mIoU）：</strong>纯 3D <strong>70.47%</strong> ⇄ DA-OVMap <strong>90.40%（+19.93 pp）</strong> · <strong>纠正 3,716 · 新增错误 245 · 净增 +3,471</strong>。",
         },
         delta: {
-          en: "<strong>4-State Change Filter (Fig. 5 ROI):</strong> Toggle buttons above to inspect <strong>3,716 Wrong→Correct</strong> (green), <strong>245 Correct→Wrong</strong> cross-boundary leaks (red), and unchanged voxels.",
-          zh: "<strong>四状态变化过滤器（Fig. 5 局部区）：</strong>点击上方芯片独立查看 <strong>3,716 个错→对纠错（绿）</strong>、<strong>245 个对→错跨边界泄漏（红）</strong>及未变化体素。",
+          en: "<strong>Lossless 4-State Mask (Fig. 5 ROI · 17,416 voxels):</strong> Pixel-exact states from archived pre/post predictions — <strong>3,716 Wrong→Correct</strong>, <strong>245 Correct→Wrong</strong>, <strong>12,028 Correct→Correct</strong>, <strong>1,427 Wrong→Wrong</strong>.",
+          zh: "<strong>无损四状态掩码（Fig. 5 局部区 · 17,416 体素）：</strong>由原始补齐前后预测直接生成的逐像素无损掩码 — <strong>错→对 3,716</strong>、<strong>对→错 245</strong>、<strong>对→对 12,028</strong>、<strong>错→错 1,427</strong>。",
         },
         rgb: {
           en: "<strong>Input RGB Closeup (Qingdao Area 4):</strong> Recessed skyscraper facade occluded from aerial 2D views by surrounding towers.",
@@ -2163,29 +2184,38 @@
       const oHat = (1 - Math.exp(-rho * gSel * gSel)) * 100;
       const normLog = Math.max(0, Math.min(1, (Math.log10(rho) - 0.7) / (2.8 - 0.7)));
       const frac = 0.042 + 0.958 * Math.pow(normLog, 1.38);
+      const nSampled = Math.max(400, Math.floor((densCloud ? densCloud.n : 84000) * frac));
 
       if (densViewer) { densViewer.subsampleFrac = frac; densViewer.renderOnce(); }
-      document.getElementById("densReadout").textContent = `${Math.round(rho)} pts/m²  →  g* = ${gSel.toFixed(2)} m`;
-      document.getElementById("d3dPtsTag").textContent = `${Math.round(rho)} pts/m²`;
+      document.getElementById("densReadout").textContent =
+        lang === "zh"
+          ? `目标密度 ${Math.round(rho)} pts/m²  →  g* = ${gSel.toFixed(2)} m`
+          : `Target ${Math.round(rho)} pts/m²  →  g* = ${gSel.toFixed(2)} m`;
+      document.getElementById("d3dPtsTag").textContent =
+        lang === "zh" ? `目标: ${Math.round(rho)} pts/m²` : `Target: ${Math.round(rho)} pts/m²`;
+      document.getElementById("d3dSub").textContent =
+        lang === "zh"
+          ? `当前采样：${nSampled.toLocaleString()} / 84,000 点 · 可拖拽旋转`
+          : `Sampled: ${nSampled.toLocaleString()} / 84,000 pts · Drag to rotate`;
       document.getElementById("tagOursG").textContent = `g* = ${gSel.toFixed(2)} m`;
 
       const zhoFixed = densState.ctrl === "iso_zho";
       const zhoOurs = densState.ctrl !== "iso_raw";
-
-      document.getElementById("densTheoryBadge").textContent =
-        lang === "zh"
-          ? `实时模拟：理论占用率 ô(g*) = ${oHat.toFixed(1)}% · 零覆写：固定=${zhoFixed ? "开" : "关"} / 自适应=${zhoOurs ? "开" : "关"}`
-          : `Live Sim: Theoretical ô(g*) = ${oHat.toFixed(1)}% · ZHO: Fixed=${zhoFixed ? "ON" : "OFF"} / Adaptive=${zhoOurs ? "ON" : "OFF"}`;
 
       document.querySelectorAll("#densPresetGroup .chip-btn").forEach((b) => {
         b.classList.toggle("active", Math.abs(parseFloat(b.dataset.drho) - rho) < Math.max(2, rho * 0.15));
       });
 
       const zTagFixed = zhoFixed ? "ZHO ON" : "ZHO OFF";
-      const zTagOurs = `ô=${oHat.toFixed(0)}% · ${zhoOurs ? "ZHO ON" : "ZHO OFF"}`;
+      const zTagOurs = `ô=${oHat.toFixed(0)}% · ${zhoOurs ? "ZHO ON" : "ZHO OFF"}`;
       projectPointsToCanvas(document.getElementById("projFineCanvas"), densCloud, frac, 0.10, zhoFixed, zTagFixed);
       projectPointsToCanvas(document.getElementById("projCoarseCanvas"), densCloud, frac, 0.50, zhoFixed, zTagFixed);
-      projectPointsToCanvas(document.getElementById("projOursCanvas"), densCloud, frac, gSel, zhoOurs, zTagOurs);
+      const oursRes = projectPointsToCanvas(document.getElementById("projOursCanvas"), densCloud, frac, gSel, zhoOurs, zTagOurs);
+
+      document.getElementById("densTheoryBadge").textContent =
+        lang === "zh"
+          ? `目标密度 ${Math.round(rho)} · 采样 ${(nSampled / 1000).toFixed(1)}k 点 · g*=${gSel.toFixed(2)}m · 理论占用 ${oHat.toFixed(1)}% · 实测 ${oursRes.occPct}%`
+          : `Target ${Math.round(rho)} pts/m² · Sampled ${(nSampled / 1000).toFixed(1)}k pts · g*=${gSel.toFixed(2)}m · Theory ô=${oHat.toFixed(1)}% · Meas=${oursRes.occPct}%`;
 
       const fineTag = document.getElementById("tagFineStatus");
       const coarseTag = document.getElementById("tagCoarseStatus");
@@ -2327,11 +2357,11 @@
   };
 
   function renderEvidenceDrawers() {
-    // Stage 0 Drawer: Table S5(b) Measured Free-Text 3D Retrieval AUROC
+    // Stage 0 Drawer: Exact Eq. (15) Standardization + Linear Combination & Table S5(b)
     document.getElementById("ev0Body").innerHTML = `
       <div class="ev-eq-row">
-        <span class="ev-eq">Eq. (15) Free-Text Score: s_q(v) = (1 − w)·s_3D(v, q) + w·s_2D(v, q)</span>
-        <span class="ev-eq">Algorithm 1: Adaptive Projection → ZHO → 2D VLM → Calibrated Fusion → Distance Completion</span>
+        <span class="ev-eq">Eq. (15) Branch Standardization: z_{ik}^ℓ = (s_{ik}^ℓ − μ_ℓ) / δ_ℓ,  ℓ ∈ {2, 3}</span>
+        <span class="ev-eq">Free-Text Fusion (skip softmax): u_i = α·z_i^3 + (1 − α)·z_i^2 → Eq. (12) voxel ranking</span>
       </div>
       <div class="ev-table-wrap">
         <table class="ev-table">
@@ -2359,11 +2389,11 @@
           : "Note: The interactive Semantic Class Spotlight above highlights pre-rendered class colors visually, whereas Table S5(b) reports measured offline open-vocabulary free-text retrieval AUROC across three cities."
       }</div>`;
 
-    // Stage 1 Drawer: Eqs. (3)-(5) & Table 3
+    // Stage 1 Drawer: Exact Eqs. (3)-(4) matching manuscript camera-facing depth z_j(i)
     document.getElementById("ev1Body").innerHTML = `
       <div class="ev-eq-row">
-        <span class="ev-eq">Eq. (3) Z-Buffer: p*(u,v) = argmin_{p ∈ P(u,v)} depth(p)</span>
-        <span class="ev-eq">Eq. (4) Zero-Overwrite: I_fill(u,v) = I(u,v) if valid(u,v) else nearest-depth neighbor in N_r(u,v); owner(u,v) unchanged</span>
+        <span class="ev-eq">Eq. (3) Orthographic Z-Buffer: U_j = {ψ_j(i)},  π_j(u) = argmax_{i: ψ_j(i)=u} z_j(i),  u ∈ U_j</span>
+        <span class="ev-eq">Eq. (4) Zero-Overwrite: Ĩ_j(u) = I_j(u) (u ∈ U_j); I_j(w*), w* = argmax_{w ∈ D_j(u)} Z_j(w) (u ∉ U_j, D_j(u) ≠ ∅); r_bg else (π_j unchanged)</span>
       </div>
       <div class="ev-table-wrap">
         <table class="ev-table">
@@ -2419,11 +2449,12 @@
           : "<strong>Applicability Boundary (Table 6, bottom row):</strong> Distance-adaptive completion improves accuracy under realistic partial/back-face occlusion (+3.48 pp; Fig. 5 ROI +19.93 pp), but if an entire semantic class loses all 2D observations everywhere, nonzero baseline b transfers other classes (−7.95 pp)."
       }</div>`;
 
-    // Stage 3 Drawer: Eqs. (1)-(2) & Table S4 Multi-Scale Budget
+    // Stage 3 Drawer: Exact Eqs. (1)-(2) + discrete ladder with 0.50 m cap & Table S4
     document.getElementById("ev3Body").innerHTML = `
       <div class="ev-eq-row">
-        <span class="ev-eq">Eq. (1) Poisson Occupancy: ô(g) = 1 − exp(−ρ̂ · g²)</span>
-        <span class="ev-eq">Eq. (2) Adaptive Scale: g* = min { g ∈ {0.10, 0.15, 0.20, 0.25, 0.35, 0.50} m : ô(g) ≥ 0.90 }</span>
+        <span class="ev-eq">Eq. (1) Density Estimation: Â = h²|B̃|,  ρ̂ = N / max(Â, 1 m²)</span>
+        <span class="ev-eq">Eq. (2) Poisson Occupancy &amp; Scale: ô(g) = 1 − exp(−ρ̂·g²),  g_η = √(−log(1 − η) / ρ̂)</span>
+        <span class="ev-eq">Discrete Rule (η = 0.90): smallest g ∈ {0.10, 0.15, 0.20, 0.25, 0.35, 0.50} m with ô(g) ≥ 0.90 (capped at 0.50 m in very sparse scenes)</span>
       </div>
       <div class="ev-table-wrap">
         <table class="ev-table">
@@ -2560,30 +2591,76 @@
         )
         .join("");
 
-      const baseKey = lSel.value === "M" ? "M" : "S";
-      const baseName = baseKey === "M" ? "Mosaic3D" : "SegEarth-OV";
-      const baseCol = baseKey === "M" ? "#f87171" : "#38bdf8";
+      // Dynamically link per-class IoU chart strictly to the currently selected Left / Right layers!
+      const MODEL_META = {
+        W: { name: lang === "zh" ? "DA-OVMap (本文)" : "DA-OVMap", col: "#2dd4bf" },
+        S: { name: "SegEarth-OV", col: "#38bdf8" },
+        M: { name: "Mosaic3D", col: "#f87171" },
+      };
       const clsNames = lang === "zh" ? ["建筑", "植被", "地面", "车辆"] : ["Building", "Vegetation", "Ground", "Vehicle"];
       const clsDots = ["#ed9556", "#29a679", "#9bb0c4", "#9e57b8"];
-      const wVals = sc.perClass.W, bVals = sc.perClass[baseKey];
+      const lKey = lSel.value, rKey = rSel.value;
+      const lIsModel = !!MODEL_META[lKey], rIsModel = !!MODEL_META[rKey];
+      const pcBox = document.getElementById("scenePerClassBox");
 
-      document.getElementById("scenePerClassBox").innerHTML =
-        `<div class="pc-head">
-          <span>${lang === "zh" ? "逐类 IoU 拆解（本文 vs 基线）" : "Per-Class IoU (Ours vs Baseline)"}</span>
-          <span style="font-family:var(--font-mono);font-size:10.8px"><span style="color:#2dd4bf">■ Ours</span> · <span style="color:${baseCol}">■ ${baseName}</span></span>
-        </div>` +
-        clsNames
-          .map(
-            (cn, i) => `<div class="pc-row">
-              <span style="display:flex;align-items:center;gap:5px;color:#cbd5e1;font-weight:600"><span class="dot" style="background:${clsDots[i]};width:7px;height:7px"></span>${cn}</span>
-              <div class="pc-bars">
-                <div class="pc-track"><div class="pc-fill" style="width:${wVals[i]}%;background:#2dd4bf"></div></div>
-                <div class="pc-track"><div class="pc-fill" style="width:${bVals[i]}%;background:${baseCol}"></div></div>
-              </div>
-              <div class="pc-nums"><span style="color:#2dd4bf;font-weight:700">${wVals[i].toFixed(1)}</span><span style="color:#64748b"> / ${bVals[i].toFixed(1)}%</span></div>
-            </div>`
-          )
-          .join("");
+      if (lIsModel && rIsModel && lKey !== rKey) {
+        // Two distinct prediction models selected: compare Left vs Right directly!
+        const lm = MODEL_META[lKey], rm = MODEL_META[rKey];
+        const lv = sc.perClass[lKey], rv = sc.perClass[rKey];
+        pcBox.innerHTML =
+          `<div class="pc-head">
+            <span>${lang === "zh" ? "当前所选两模型逐类 IoU 对比" : "Per-Class IoU (Selected Left vs. Right)"}</span>
+            <span style="font-family:var(--font-mono);font-size:10.8px"><span style="color:${lm.col}">■ ${lm.name}</span> · <span style="color:${rm.col}">■ ${rm.name}</span></span>
+          </div>` +
+          clsNames
+            .map(
+              (cn, i) => `<div class="pc-row">
+                <span style="display:flex;align-items:center;gap:5px;color:#cbd5e1;font-weight:600"><span class="dot" style="background:${clsDots[i]};width:7px;height:7px"></span>${cn}</span>
+                <div class="pc-bars">
+                  <div class="pc-track"><div class="pc-fill" style="width:${lv[i]}%;background:${lm.col}"></div></div>
+                  <div class="pc-track"><div class="pc-fill" style="width:${rv[i]}%;background:${rm.col}"></div></div>
+                </div>
+                <div class="pc-nums"><span style="color:${lm.col};font-weight:700">${lv[i].toFixed(1)}</span><span style="color:#64748b"> / </span><span style="color:${rm.col};font-weight:700">${rv[i].toFixed(1)}%</span></div>
+              </div>`
+            )
+            .join("");
+      } else if (lIsModel || rIsModel) {
+        // Exactly one prediction model selected (paired with GT / RGB or itself): show that single model's per-class IoU!
+        const mKey = rIsModel ? rKey : lKey;
+        const mm = MODEL_META[mKey];
+        const mv = sc.perClass[mKey];
+        pcBox.innerHTML =
+          `<div class="pc-head">
+            <span>${lang === "zh" ? `所选模型逐类 IoU（${mm.name}）` : `Selected Model Per-Class IoU (${mm.name})`}</span>
+            <span style="font-family:var(--font-mono);font-size:10.8px;color:${mm.col}">mIoU ${s[mKey].toFixed(1)}%</span>
+          </div>` +
+          clsNames
+            .map(
+              (cn, i) => `<div class="pc-row">
+                <span style="display:flex;align-items:center;gap:5px;color:#cbd5e1;font-weight:600"><span class="dot" style="background:${clsDots[i]};width:7px;height:7px"></span>${cn}</span>
+                <div class="pc-bars">
+                  <div class="pc-track" style="height:7px"><div class="pc-fill" style="width:${mv[i]}%;background:${mm.col}"></div></div>
+                </div>
+                <div class="pc-nums"><span style="color:${mm.col};font-weight:700">${mv[i].toFixed(1)}%</span></div>
+              </div>`
+            )
+            .join("");
+      } else {
+        // RGB vs GT (no prediction model selected): display neutral scene overview statistics instead of model IoU bars!
+        const nViews = HERO_SCORES[curScene].views;
+        pcBox.innerHTML =
+          `<div class="pc-head">
+            <span>${lang === "zh" ? "场景基础统计（当前仅查看 RGB / GT 参考层）" : "Scene Reference Info (Viewing RGB / GT Layers)"}</span>
+            <span style="font-family:var(--font-mono);font-size:10.8px;color:var(--blue)">${nViews}/68 views</span>
+          </div>
+          <div style="font-size:11.6px;color:var(--muted);line-height:1.5">
+            ${
+              lang === "zh"
+                ? `当前左右图层均未选中预测模型。该 UrbanBIS 测试街区有效正交视角为 <strong>${nViews}/68</strong>，自适应尺度 <strong>g* = 0.35 m</strong>；评测包含建筑、植被、地面、车辆 4 个在场 Common-5 类别。切换到任意预测模型即可联动查看对应逐类 IoU。`
+                : `No prediction model is currently selected. This UrbanBIS test block uses <strong>${nViews}/68</strong> active orthographic views at adaptive scale <strong>g* = 0.35 m</strong> across 4 present Common-5 classes (Building, Vegetation, Ground, Vehicle). Select any model above to inspect its linked per-class IoU.`
+            }
+          </div>`;
+      }
 
       const cards = [
         {

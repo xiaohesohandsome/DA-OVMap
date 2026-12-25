@@ -231,10 +231,10 @@
               <!-- 4-State Filter Bar stacked cleanly below #occStepGroup (zero overlap at any width) -->
               <div class="delta-filter-bar hidden" id="deltaFilterBar">
                 <button class="delta-chip active" data-df="all" type="button" data-i18n="dfAll">All States</button>
-                <button class="delta-chip" data-df="w2c" type="button"><span class="dot" style="background:#10b981"></span><span data-i18n="dfW2c">Wrong→Correct (3,716)</span></button>
-                <button class="delta-chip rust" data-df="c2w" type="button"><span class="dot" style="background:#ef4444"></span><span data-i18n="dfC2w">Correct→Wrong (245)</span></button>
-                <button class="delta-chip" data-df="c2c" type="button"><span class="dot" style="background:#cbd5e1"></span><span data-i18n="dfC2c">Correct→Correct</span></button>
-                <button class="delta-chip" data-df="w2w" type="button"><span class="dot" style="background:#64748b"></span><span data-i18n="dfW2w">Wrong→Wrong</span></button>
+                <button class="delta-chip" data-df="w2c" type="button"><span class="dot" style="background:#008f7a"></span><span data-i18n="dfW2c">Wrong→Correct (3,716)</span></button>
+                <button class="delta-chip rust" data-df="c2w" type="button"><span class="dot" style="background:#d41e3a"></span><span data-i18n="dfC2w">Correct→Wrong (245)</span></button>
+                <button class="delta-chip" data-df="c2c" type="button"><span class="dot" style="background:#b7c9d3"></span><span data-i18n="dfC2c">Correct→Correct (12,028)</span></button>
+                <button class="delta-chip" data-df="w2w" type="button"><span class="dot" style="background:#6b5b95"></span><span data-i18n="dfW2w">Wrong→Wrong (1,427)</span></button>
               </div>
             </div>
             <div class="hud-bl">
@@ -340,13 +340,13 @@
             <!-- Panel A: Live Draggable Mini 3D Procedural Urban Block -->
             <div class="sub-card" style="padding:10px">
               <div class="sub-card-head">
-                <h3 data-i18n="d3dTitle">Live 3D Input Cloud</h3>
-                <span class="badge-tag blue" id="d3dPtsTag">20 pts/m²</span>
+                <h3 data-i18n="d3dTitle">Simulated 3D Input</h3>
+                <span class="badge-tag blue" id="d3dPtsTag">Target: 20 pts/m²</span>
               </div>
               <div class="viewport-3d mini">
                 <canvas id="densCanvas3d"></canvas>
               </div>
-              <div style="font-size:12px;color:var(--muted)" data-i18n="d3dSub">Drag to rotate · Points thin/thicken in real time</div>
+              <div style="font-size:12px;color:var(--muted)" id="d3dSub">Sampled: 17,000 / 84,000 pts · Drag to rotate</div>
             </div>
 
             <!-- Panel B: Fixed 0.10 m -->

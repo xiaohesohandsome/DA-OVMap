@@ -33,6 +33,7 @@ USED_ASSETS = {
     "qingdao_area4_uW.webp": "image/webp",
     "qingdao_area4_uGT.webp": "image/webp",
     "qingdao_area4_udelta.webp": "image/webp",
+    "qingdao_area4_udelta_mask.png": "image/png",
     "longhua_area23_rgb.webp": "image/webp",
     "longhua_area23_gt.webp": "image/webp",
     "longhua_area23_M.webp": "image/webp",
