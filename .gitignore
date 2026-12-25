@@ -1,0 +1,37 @@
+# Python caches
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+*.egg-info/
+dist/
+build/
+
+# Virtual environments
+.venv/
+venv/
+env/
+
+# Large model weights, datasets, caches, and outputs (hosted via GitHub Releases / external benchmarks)
+checkpoints/*.pth
+checkpoints/*.pt
+checkpoints/*.ckpt
+*.pth
+*.ckpt
+*.npz
+*.npy
+datasets/
+data/
+caches/
+outputs/
+runs/
+*.ply
+*.las
+*.laz
+
+# OS & editor files
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+*.log

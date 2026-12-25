@@ -1,0 +1,517 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>DA-OVMap · Interactive 3D Mechanism Studio</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a class="brand" href="#studio-pipeline">
+        <span class="brand-pill">DA-OVMap</span>
+        <span data-i18n="brandTitle">3D Mechanism Studio</span>
+      </a>
+      <nav class="nav" id="topNav">
+        <a href="#studio-pipeline" class="active" data-i18n="nav0">360° Pipeline</a>
+        <a href="#studio-m1" data-i18n="nav1">① Zero-Overwrite</a>
+        <a href="#studio-m2" data-i18n="nav2">② Occluded 3D</a>
+        <a href="#studio-m3" data-i18n="nav3">③ Density Slider</a>
+        <a href="#studio-sota" data-i18n="nav4">Real Comparisons</a>
+      </nav>
+      <div class="actions">
+        <div class="lang-switch">
+          <button id="btnEn" class="active" type="button">EN</button>
+          <button id="btnZh" type="button">中文</button>
+        </div>
+        <a class="btn-top" href="https://github.com/xiaohesohandsome/DA-OVMap" target="_blank" rel="noopener">GitHub</a>
+        <a class="btn-top" href="https://github.com/xiaohesohandsome/DA-OVMap/releases/tag/v1.0.0" target="_blank" rel="noopener" data-i18n="btnWeights">Weights</a>
+      </div>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <!-- ================================================================== -->
+    <!-- STAGE 0: 360° MULTI-VIEW TURNTABLE + ALGORITHM 1 FLOW + LOCAL 3D   -->
+    <!-- ================================================================== -->
+    <section id="studio-pipeline" class="stage">
+      <div class="stage-head">
+        <div class="stage-title">
+          <span class="step-num">360°</span>
+          <div>
+            <h1 data-i18n="s0Title">Input → Pipeline → Open-Vocabulary 3D Semantic Map</h1>
+            <p class="stage-sub" data-i18n="s0Sub">Explore real urban scenes across 24 pre-rendered viewpoints (12 azimuths × 2 elevations) · Or load your own local 3D point cloud offline</p>
+          </div>
+        </div>
+        <div class="hud-pill" id="heroSceneGroup">
+          <button class="chip-btn active" data-hscene="qingdao_area4" type="button" data-i18n="scQd">Qingdao Area 4</button>
+          <button class="chip-btn" data-hscene="longhua_area23" type="button" data-i18n="scLh">Longhua Area 23</button>
+          <button class="chip-btn" data-hscene="wuhu_area38" type="button" data-i18n="scWh">Wuhu Area 38</button>
+        </div>
+      </div>
+
+      <div class="studio-box">
+        <div class="viewport-3d turntable-stage" id="heroViewport">
+          <canvas id="heroTurntableCanvas"></canvas>
+          <canvas id="heroLocal3dCanvas" class="hidden"></canvas>
+          <input id="localCloudInput" type="file" accept=".txt,.xyz,.ply,.bin" hidden>
+
+          <!-- Top-Left: Direct Model Comparison Switcher -->
+          <div class="hud-tl">
+            <div class="hud-pill" id="heroCompareGroup">
+              <button class="chip-btn" data-hmode="0" type="button" data-i18n="mRgb">Input RGB</button>
+              <button class="chip-btn rust" data-hmode="6" type="button">Mosaic3D (3D)</button>
+              <button class="chip-btn blue" data-hmode="7" type="button">SegEarth-OV (2D)</button>
+              <button class="chip-btn active" data-hmode="4" type="button" data-i18n="mOurs">DA-OVMap (Ours)</button>
+              <button class="chip-btn violet" data-hmode="5" type="button" data-i18n="mGt">Ground Truth</button>
+            </div>
+          </div>
+
+          <!-- Top-Right: Live Scene Score + Turntable/Elevation/Local-3D Controls -->
+          <div class="hud-tr">
+            <div class="score-chip" id="heroScoreChip"></div>
+            <div class="hud-pill">
+              <button id="btnHeroPrev" class="chip-btn" type="button" title="Rotate -30°">◀</button>
+              <button id="btnHeroNext" class="chip-btn" type="button" title="Rotate +30°">▶</button>
+              <button id="btnHeroElev" class="chip-btn blue" type="button">35° ↕ 62°</button>
+              <button id="btnHeroRotate" class="chip-btn active" type="button" data-i18n="btnSpin">Auto-Spin</button>
+              <button id="btnHeroReset" class="chip-btn" type="button" data-i18n="btnResetCam">Reset</button>
+            </div>
+            <div style="display:flex;gap:6px;align-items:center">
+              <span class="drag-hint" id="heroAngleReadout" style="font-family:var(--font-mono)">Az 0° · El 35°</span>
+              <button id="btnOpenLocal3d" class="local-drop-pill" type="button" data-i18n="btnLocal3d">📂 Open Local 3D</button>
+              <button id="btnExitLocal3d" class="local-drop-pill hidden" style="border-color:var(--teal);color:var(--teal)" type="button" data-i18n="btnBackViews">← Back to 360° Views</button>
+            </div>
+          </div>
+
+          <!-- Bottom Floating Caption + Drag Hint -->
+          <div class="hud-bl">
+            <div class="hud-caption" id="heroCaption"></div>
+            <div class="drag-hint" id="heroDragHint" data-i18n="dragHint">Drag left/right: Orbit 360° · Keys ←/→/↑/↓ · Pre-rendered 2D paper figures</div>
+          </div>
+        </div>
+
+        <!-- Algorithm 1 Ordered Pipeline Stepper Bar -->
+        <div class="pipeline-bar">
+          <button id="btnPlayPipeline" class="play-btn" type="button" data-i18n="btnPlayPipe">▶ Play Algorithm 1</button>
+          <div class="pipeline-steps" id="pipelineSteps">
+            <button class="pipe-node" data-step="0" type="button" data-i18n="st0">Input: Unlabeled 3D Cloud</button>
+            <span class="pipe-arrow">→</span>
+            <button class="pipe-node" data-step="1" type="button" data-i18n="st1">① Adaptive Scan &amp; ZHO</button>
+            <span class="pipe-arrow">→</span>
+            <button class="pipe-node" data-step="3" type="button" data-i18n="st3">② 3D Student (Pre-Fix)</button>
+            <span class="pipe-arrow">→</span>
+            <button class="pipe-node active" data-step="4" type="button" data-i18n="st4">③ Distance-Completed Map</button>
+            <span class="pipe-arrow">→</span>
+            <button class="pipe-node" data-step="2" type="button" data-i18n="st2">④ Change Map vs. 3D (Δ)</button>
+          </div>
+        </div>
+
+        <!-- Honest Semantic Class Spotlight Bar (Chroma-Synced to Paper Palette) -->
+        <div class="query-bar" id="heroQueryBar">
+          <span class="query-label" data-i18n="queryLbl">Semantic Class Spotlight:</span>
+          <button class="q-pill active" data-q="-1" type="button" data-i18n="qAll">All Classes</button>
+          <button class="q-pill" data-q="0" type="button"><span class="dot" style="background:#ed9556"></span><span data-i18n="cBld">Building</span></button>
+          <button class="q-pill" data-q="1" type="button"><span class="dot" style="background:#29a679"></span><span data-i18n="cVeg">Vegetation</span></button>
+          <button class="q-pill" data-q="2" type="button"><span class="dot" style="background:#9bb0c4"></span><span data-i18n="cGnd">Ground</span></button>
+          <button class="q-pill" data-q="3" type="button"><span class="dot" style="background:#3689db"></span><span data-i18n="cWat">Water</span></button>
+          <button class="q-pill" data-q="4" type="button"><span class="dot" style="background:#9e57b8"></span><span data-i18n="cVeh">Vehicle</span></button>
+          <span style="font-size:11.2px;color:var(--muted);margin-left:auto" data-i18n="spotlightNote">Visual class-color filter on rendered predictions (not live browser text inference)</span>
+        </div>
+      </div>
+
+      <!-- Collapsible Paper Evidence Drawer: Algorithm 1 & Table S5(b) Measured Free-Text Retrieval -->
+      <details class="ev-drawer">
+        <summary>
+          <span data-i18n="ev0Title">Paper Evidence · Algorithm 1 &amp; Table S5(b): Measured Free-Text 3D Retrieval AUROC (Eq. 15)</span>
+          <span class="ev-chev">▸</span>
+        </summary>
+        <div class="ev-body" id="ev0Body"></div>
+      </details>
+    </section>
+
+    <!-- ================================================================== -->
+    <!-- STAGE 1: INNOVATION 1 — ZERO-OVERWRITE HOLE FILLING (ANIMATED)     -->
+    <!-- ================================================================== -->
+    <section id="studio-m1" class="stage">
+      <div class="stage-head">
+        <div class="stage-title">
+          <span class="step-num">①</span>
+          <div>
+            <h2 data-i18n="s1Title">Preserve Correspondences: Zero-Overwrite Hole Filling</h2>
+            <p class="stage-sub" data-i18n="s1Sub">Compare how point expansion overwrites original 3D correspondences while zero-overwrite filling populates empty pixels only</p>
+          </div>
+        </div>
+      </div>
+
+      <div class="grid-2">
+        <!-- Left: Animated 3D->2D Optical Ray-Trace & Back-Projection Cinema -->
+        <div class="sub-card">
+          <div class="sub-card-head">
+            <h3 data-i18n="m1LeftTitle">Animated 3D ↔ 2D Projection &amp; Back-Projection</h3>
+            <div style="display:flex;gap:6px;align-items:center">
+              <button id="btnPauseRay" class="mini-ghost-btn" type="button" data-i18n="btnPause">⏸ Pause</button>
+              <button id="btnReplayRay" class="play-btn" style="padding:4.5px 10px;font-size:11.8px" type="button" data-i18n="btnReplay">↻ Replay</button>
+            </div>
+          </div>
+          <div class="ray-controls">
+            <div class="hud-pill" id="rayModeGroup">
+              <button class="chip-btn" data-rm="raw" type="button" data-i18n="rmRaw">Raw (Holes)</button>
+              <button class="chip-btn rust" data-rm="exp" type="button" data-i18n="rmExp">Point Expansion</button>
+              <button class="chip-btn active" data-rm="zho" type="button" data-i18n="rmZho">Zero-Overwrite (Ours)</button>
+            </div>
+            <div class="hud-pill" id="rayPhaseGroup">
+              <button class="chip-btn" data-rphase="0" type="button" data-i18n="rp1">1. Project</button>
+              <button class="chip-btn" data-rphase="1" type="button" data-i18n="rp2">2. Fill</button>
+              <button class="chip-btn" data-rphase="2" type="button" data-i18n="rp3">3. Lift</button>
+            </div>
+          </div>
+          <div class="vis-frame">
+            <canvas id="rayCinemaCanvas" width="620" height="404"></canvas>
+          </div>
+          <div class="hud-caption" style="max-width:none" id="rayCaption"></div>
+        </div>
+
+        <!-- Right: Real Helsinki Roof Patch Visual Split Curtain + Movable Optical Loupe -->
+        <div class="sub-card">
+          <div class="sub-card-head">
+            <h3 data-i18n="m1RightTitle">Real Helsinki Building (Fig. 1) · Drag Split &amp; Move ROI</h3>
+            <div style="display:flex;gap:6px;align-items:center">
+              <button id="btnResetHelRoi" class="mini-ghost-btn" type="button" data-i18n="btnResetRoi">↺ Fig.1 Roof</button>
+              <span class="badge-tag" id="helBadge">32/32 vs 9/32</span>
+            </div>
+          </div>
+          <div class="vis-frame">
+            <canvas id="helSplitCanvas" width="620" height="295"></canvas>
+          </div>
+          <div class="vis-frame">
+            <canvas id="helLoupeCanvas" width="620" height="148"></canvas>
+          </div>
+          <div class="hud-caption" style="max-width:none" id="helTipBox"></div>
+        </div>
+      </div>
+
+      <!-- Collapsible Paper Evidence Drawer: Eqs. (3)-(5) & Table 3 -->
+      <details class="ev-drawer">
+        <summary>
+          <span data-i18n="ev1Title">View Equations (3)–(5) &amp; Paper Evidence · Table 3 (Validation Hole-Filling Ablation)</span>
+          <span class="ev-chev">▸</span>
+        </summary>
+        <div class="ev-body" id="ev1Body"></div>
+      </details>
+    </section>
+
+    <!-- ================================================================== -->
+    <!-- STAGE 2: INNOVATION 2 — COMPLETING UNOBSERVED 3D REGIONS           -->
+    <!-- ================================================================== -->
+    <section id="studio-m2" class="stage">
+      <div class="stage-head">
+        <div class="stage-title">
+          <span class="step-num blue">②</span>
+          <div>
+            <h2 data-i18n="s2Title">Complete Unobserved Regions: Dual-Teacher 3D &amp; Distance-Adaptive Fusion</h2>
+            <p class="stage-sub" data-i18n="s2Sub">Inspect the Fig. 5 Qingdao uncovered facade ROI (70.47% → 90.40% local accuracy), 4-state change filter, dual-teacher ablation, and distance decay</p>
+          </div>
+        </div>
+      </div>
+
+      <div class="grid-2">
+        <!-- Left: Real Qingdao Occluded Skyscraper Split Curtain & 4-State Fix-Map Inspector -->
+        <div class="sub-card" style="padding:0;overflow:hidden">
+          <div class="viewport-3d occ-stage">
+            <canvas id="occStageCanvas"></canvas>
+            <div class="hud-tl stack-col" style="max-width:calc(100% - 24px)">
+              <div class="hud-pill" id="occStepGroup">
+                <button class="chip-btn active" data-ostep="curtain" type="button" data-i18n="osCurtain">① 3D-Only ⇄ Completed</button>
+                <button class="chip-btn rust" data-ostep="delta" type="button" data-i18n="osDelta">② Change Map (Δ)</button>
+                <button class="chip-btn blue" data-ostep="rgb" type="button" data-i18n="osRgb">③ Input RGB</button>
+                <button class="chip-btn violet" data-ostep="gt" type="button" data-i18n="osGt">Ground Truth</button>
+              </div>
+              <!-- 4-State Filter Bar stacked cleanly below #occStepGroup (zero overlap at any width) -->
+              <div class="delta-filter-bar hidden" id="deltaFilterBar">
+                <button class="delta-chip active" data-df="all" type="button" data-i18n="dfAll">All States</button>
+                <button class="delta-chip" data-df="w2c" type="button"><span class="dot" style="background:#10b981"></span><span data-i18n="dfW2c">Wrong→Correct (3,716)</span></button>
+                <button class="delta-chip rust" data-df="c2w" type="button"><span class="dot" style="background:#ef4444"></span><span data-i18n="dfC2w">Correct→Wrong (245)</span></button>
+                <button class="delta-chip" data-df="c2c" type="button"><span class="dot" style="background:#cbd5e1"></span><span data-i18n="dfC2c">Correct→Correct</span></button>
+                <button class="delta-chip" data-df="w2w" type="button"><span class="dot" style="background:#64748b"></span><span data-i18n="dfW2w">Wrong→Wrong</span></button>
+              </div>
+            </div>
+            <div class="hud-bl">
+              <div class="hud-caption compact" id="occ3dCaption"></div>
+              <button id="btnPlayOcc" class="play-btn" type="button" data-i18n="btnPlayOcc">▶ Animate Sweep</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Right: Precision LiDAR Occlusion Cross-Section + Live Gaussian Decay Telemetry -->
+        <div class="sub-card">
+          <div class="sub-card-head">
+            <h3 data-i18n="m2RightTitle">LiDAR Occlusion Cross-Section · Distance-Decay Simulator (Eq. 14)</h3>
+            <span class="badge-tag blue" id="canyonDistBadge">d = 1.8 m · γ = 29.9%</span>
+          </div>
+          <div class="vis-frame" style="cursor:ew-resize">
+            <canvas id="canyonCanvas" width="620" height="390"></canvas>
+          </div>
+          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+            <button class="chip-btn active" data-cd="1.8" type="button" data-i18n="btnNearWall">Near Rim (d=1.8m)</button>
+            <button class="chip-btn amber" data-cd="12.0" type="button" data-i18n="btnMidGap">Mid Shadow (d=12m)</button>
+            <button class="chip-btn rust" data-cd="31.6" type="button" data-i18n="btnDeepGap">Deep Canyon (d=31.6m)</button>
+            <input id="canyonSlider" type="range" min="0.5" max="35" step="0.1" value="1.8" style="flex:1;min-width:110px;accent-color:var(--teal)">
+          </div>
+          <div class="hud-caption" style="max-width:none" id="canyonCaption"></div>
+        </div>
+      </div>
+
+      <!-- Interactive Dual-Teacher 3D Distillation Explorer (Paper Table 5, 5 Birmingham blocks) -->
+      <div class="teacher-card">
+        <div class="sub-card-head">
+          <h3 data-i18n="teacherTitle">Why Can the 3D Student Predict Unseen Surfaces? · Dual-Teacher Distillation (Table 5)</h3>
+          <span class="badge-tag blue" data-i18n="teacherTag">5 Unlabeled Source Blocks · 3D-Only Transfer</span>
+        </div>
+        <div class="teacher-grid">
+          <div style="display:flex;flex-direction:column;gap:8px">
+            <div class="hud-pill" id="teacherGroup">
+              <button class="chip-btn" data-tc="reg_cls" type="button" data-i18n="tcRegCls">Region Class Scores</button>
+              <button class="chip-btn" data-tc="dense_cls" type="button" data-i18n="tcDenseCls">Dense Class Scores</button>
+              <button class="chip-btn rust" data-tc="reg_vis" type="button" data-i18n="tcRegVis">Region Visual Features</button>
+              <button class="chip-btn active" data-tc="dual" type="button" data-i18n="tcDual">Dual-Teacher (Ours)</button>
+            </div>
+            <div class="hud-caption" style="max-width:none" id="teacherCaption"></div>
+          </div>
+          <div class="teacher-bars" id="teacherBars"></div>
+        </div>
+      </div>
+
+      <!-- Collapsible Paper Evidence Drawer: Eqs. (6)-(14) & Table 6 Stress Tests & Boundary Condition -->
+      <details class="ev-drawer">
+        <summary>
+          <span data-i18n="ev2Title">View Equations (6)–(14) &amp; Paper Evidence · Tables 5 &amp; 6 (Occlusion Stress Tests &amp; Applicability Boundary)</span>
+          <span class="ev-chev">▸</span>
+        </summary>
+        <div class="ev-body" id="ev2Body"></div>
+      </details>
+    </section>
+
+    <!-- ================================================================== -->
+    <!-- STAGE 3: INNOVATION 3 — PROCEDURAL 3D DENSITY-ADAPTIVE SLIDER      -->
+    <!-- ================================================================== -->
+    <section id="studio-m3" class="stage">
+      <div class="stage-head">
+        <div class="stage-title">
+          <span class="step-num violet">③</span>
+          <div>
+            <h2 data-i18n="s3Title">Adapt to Point Density: Scale Selection &amp; Controlled Projection Experiment</h2>
+            <p class="stage-sub" data-i18n="s3Sub">Author-original procedural 3D urban block (84,000 pts) subsampled across 6–598 pts/m² — isolate scale selection or inspect full DA-OVMap</p>
+          </div>
+        </div>
+        <span class="badge-tag violet" data-i18n="mitSyntheticTag">MIT Procedural 3D · Zero External Data</span>
+      </div>
+
+      <div class="studio-box">
+        <div class="slider-shell">
+          <button id="btnSweepDensity" class="play-btn" type="button" data-i18n="btnSweep">▶ Auto-Sweep 50×+ Density</button>
+          <div class="hud-pill" id="densPresetGroup">
+            <button class="chip-btn" data-drho="6" type="button" data-i18n="dpSparse">Sparse (6)</button>
+            <button class="chip-btn" data-drho="11" type="button">Helsinki (11)</button>
+            <button class="chip-btn active" data-drho="20" type="button">UrbanBIS (20)</button>
+            <button class="chip-btn" data-drho="60" type="button">Medium (60)</button>
+            <button class="chip-btn violet" data-drho="598" type="button">Cambridge (598)</button>
+          </div>
+          <input id="densSlider" type="range" min="0.7" max="2.8" step="0.01" value="1.30">
+          <span class="slider-readout" id="densReadout">20 pts/m² → g* = 0.35 m</span>
+        </div>
+
+        <!-- Controlled Variable Comparison Mode Switcher -->
+        <div class="ctrl-row">
+          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+            <span style="font-weight:700;color:var(--muted)" data-i18n="ctrlLbl">Comparison Control:</span>
+            <div class="hud-pill" id="densCtrlGroup">
+              <button class="chip-btn active" data-dctrl="full" type="button" data-i18n="ctrlFull">Full DA-OVMap (Adaptive + ZHO vs. Raw Fixed)</button>
+              <button class="chip-btn blue" data-dctrl="iso_raw" type="button" data-i18n="ctrlIsoRaw">Isolate Scale Only (All ZHO Off)</button>
+              <button class="chip-btn violet" data-dctrl="iso_zho" type="button" data-i18n="ctrlIsoZho">Isolate Scale Only (All ZHO On)</button>
+            </div>
+          </div>
+          <span class="badge-tag" id="densTheoryBadge">Live Sim: ô(g*) = 91.4%</span>
+        </div>
+
+        <div class="studio-pad">
+          <div class="grid-4-density">
+            <!-- Panel A: Live Draggable Mini 3D Procedural Urban Block -->
+            <div class="sub-card" style="padding:10px">
+              <div class="sub-card-head">
+                <h3 data-i18n="d3dTitle">Live 3D Input Cloud</h3>
+                <span class="badge-tag blue" id="d3dPtsTag">20 pts/m²</span>
+              </div>
+              <div class="viewport-3d mini">
+                <canvas id="densCanvas3d"></canvas>
+              </div>
+              <div style="font-size:12px;color:var(--muted)" data-i18n="d3dSub">Drag to rotate · Points thin/thicken in real time</div>
+            </div>
+
+            <!-- Panel B: Fixed 0.10 m -->
+            <div class="sub-card" style="padding:10px">
+              <div class="sub-card-head">
+                <h3 data-i18n="dFixFine">Fixed 0.10 m (Fine)</h3>
+                <span class="badge-tag rust" id="tagFineStatus">Sparse Projection</span>
+              </div>
+              <div class="vis-frame">
+                <canvas id="projFineCanvas" width="300" height="248"></canvas>
+              </div>
+              <div style="font-size:12px;color:var(--muted)" id="subFine">High void rate on sparse scans</div>
+            </div>
+
+            <!-- Panel C: Fixed 0.50 m -->
+            <div class="sub-card" style="padding:10px">
+              <div class="sub-card-head">
+                <h3 data-i18n="dFixCoarse">Fixed 0.50 m (Coarse)</h3>
+                <span class="badge-tag violet" id="tagCoarseStatus">Coarse Sampling</span>
+              </div>
+              <div class="vis-frame">
+                <canvas id="projCoarseCanvas" width="300" height="248"></canvas>
+              </div>
+              <div style="font-size:12px;color:var(--muted)" id="subCoarse">Loss of spatial detail when dense</div>
+            </div>
+
+            <!-- Panel D: DA-OVMap Adaptive g* -->
+            <div class="sub-card" style="padding:10px;border-color:var(--border-hi)">
+              <div class="sub-card-head">
+                <h3 style="color:var(--teal)" data-i18n="dOurs">DA-OVMap Adaptive</h3>
+                <span class="badge-tag" id="tagOursG">g* = 0.35 m</span>
+              </div>
+              <div class="vis-frame" style="border-color:var(--border-hi)">
+                <canvas id="projOursCanvas" width="300" height="248"></canvas>
+              </div>
+              <div style="font-size:12px;color:#bdebe4" id="subOurs">Adaptive scale with zero-overwrite</div>
+            </div>
+          </div>
+
+          <!-- Separated Measured Runtime Benchmark Strip (Paper Table 7, RTX 4090 D) -->
+          <div style="margin-top:14px;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px">
+            <span style="font-size:12px;font-weight:700;color:#cbd5e1" data-i18n="t7Title">Measured End-to-End Runtime · Paper Table 7 (RTX 4090 D, 3-run mean: 204-view 0.10 m → 68-view Adaptive)</span>
+            <span class="badge-tag blue" data-i18n="t7Sub">Measured Benchmark (Separate from Live Simulation Above)</span>
+          </div>
+          <div class="bench-strip" id="table7Strip"></div>
+        </div>
+      </div>
+
+      <!-- Collapsible Paper Evidence Drawer: Eqs. (1)-(2) & Table 4 / S4 -->
+      <details class="ev-drawer">
+        <summary>
+          <span data-i18n="ev3Title">View Equations (1)–(2) &amp; Paper Evidence · Tables 4, 7 &amp; S4 (Scale Regret &amp; Runtime)</span>
+          <span class="ev-chev">▸</span>
+        </summary>
+        <div class="ev-body" id="ev3Body"></div>
+      </details>
+    </section>
+
+    <!-- ================================================================== -->
+    <!-- STAGE 4: REAL-WORLD COMPARISONS & QUANTITATIVE EVIDENCE INDEX      -->
+    <!-- ================================================================== -->
+    <section id="studio-sota" class="stage">
+      <div class="stage-head">
+        <div class="stage-title">
+          <span class="step-num amber">★</span>
+          <div>
+            <h2 data-i18n="s4Title">Real-World Comparisons: Where DA-OVMap Improves Predictions</h2>
+            <p class="stage-sub" data-i18n="s4Sub">Drag the comparison curtain &amp; inspect annotated regions to connect qualitative improvements with underlying mechanisms (Fig. 3 &amp; Table 2)</p>
+          </div>
+        </div>
+        <div class="hud-pill" id="sotaSceneGroup">
+          <button class="chip-btn active" data-sscene="qingdao_area4" type="button" data-i18n="scQd">Qingdao Area 4</button>
+          <button class="chip-btn" data-sscene="longhua_area23" type="button" data-i18n="scLh">Longhua Area 23</button>
+          <button class="chip-btn" data-sscene="wuhu_area38" type="button" data-i18n="scWh">Wuhu Area 38</button>
+        </div>
+      </div>
+
+      <div class="studio-box studio-pad">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:12px">
+          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+            <span style="font-size:12.5px;font-weight:700;color:var(--muted)" data-i18n="lblCompare">Compare Left vs Right:</span>
+            <select id="sotaLeftSel" class="select-dark">
+              <option value="S" selected>SegEarth-OV (2D Baseline)</option>
+              <option value="M">Mosaic3D (3D Baseline)</option>
+              <option value="rgb">Input RGB</option>
+              <option value="gt">Ground Truth</option>
+            </select>
+            <span style="color:var(--muted);font-weight:700">⇄</span>
+            <select id="sotaRightSel" class="select-dark">
+              <option value="W" selected>DA-OVMap (Ours)</option>
+              <option value="gt">Ground Truth</option>
+              <option value="rgb">Input RGB</option>
+              <option value="S">SegEarth-OV (2D Baseline)</option>
+              <option value="M">Mosaic3D (3D Baseline)</option>
+            </select>
+          </div>
+          <div style="display:flex;gap:12px;font-size:12px;color:var(--muted);flex-wrap:wrap">
+            <span><span class="dot" style="background:#ed9556"></span> <span data-i18n="cBld">Building</span></span>
+            <span><span class="dot" style="background:#29a679"></span> <span data-i18n="cVeg">Vegetation</span></span>
+            <span><span class="dot" style="background:#9bb0c4"></span> <span data-i18n="cGnd">Ground</span></span>
+            <span><span class="dot" style="background:#3689db"></span> <span data-i18n="cWat">Water</span></span>
+            <span><span class="dot" style="background:#9e57b8"></span> <span data-i18n="cVeh">Vehicle</span></span>
+          </div>
+        </div>
+
+        <div class="sota-grid">
+          <div class="curtain-outer">
+            <div class="curtain-stage" id="sotaCurtain">
+              <img id="sotaImgRight" src="assets/qingdao_area4_W.webp" alt="DA-OVMap">
+              <div class="curtain-overlay" id="sotaOverlay" style="clip-path:inset(0 50% 0 0)">
+                <img id="sotaImgLeft" src="assets/qingdao_area4_S.webp" alt="Baseline">
+              </div>
+              <div class="curtain-line" id="sotaLine" style="left:50%"></div>
+              <div class="curtain-knob" id="sotaKnob" style="left:50%">⇆</div>
+              <div class="curtain-tag left" id="sotaBadgeLeft">SegEarth-OV</div>
+              <div class="curtain-tag right" id="sotaBadgeRight">DA-OVMap (Ours)</div>
+              <div id="sotaHotspots"></div>
+            </div>
+          </div>
+
+          <div class="sub-card sota-side">
+            <div style="display:flex;flex-direction:column;gap:10px">
+              <div class="hs-tabs" id="hotspotTabs"></div>
+              <div class="sub-card-head">
+                <h3 id="hotspotTitle">Scene Diagnosis</h3>
+                <span class="badge-tag" id="hotspotGain">Bld 90.9% vs 22.2%</span>
+              </div>
+              <div class="hud-caption" style="max-width:none" id="hotspotDesc"></div>
+              <a class="mech-jump" id="hotspotMechLink" href="#studio-m3">→ Inspect Mechanism</a>
+            </div>
+
+            <div style="display:flex;flex-direction:column;gap:10px">
+              <div style="font-size:11.8px;font-weight:700;color:var(--muted)" data-i18n="sceneMiouHdr">Scene Overall Common-5 mIoU</div>
+              <div class="mini-bar-group" style="margin-top:0" id="sceneMiniBars"></div>
+              <div class="per-class-box" id="scenePerClassBox"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Compact 4-Benchmark Visual Scorecard Ribbon -->
+        <div class="score-ribbon" id="scoreRibbon"></div>
+      </div>
+
+      <!-- Collapsible Quantitative Evidence & Paper Index Drawer -->
+      <details class="ev-drawer">
+        <summary>
+          <span data-i18n="ev4Title">Quantitative Evidence · Full Paper Reference Index (Tables 2–7, S1–S5, Eqs. 1–15 &amp; Code Modules)</span>
+          <span class="ev-chev">▸</span>
+        </summary>
+        <div class="ev-body" id="ev4Body"></div>
+      </details>
+
+      <div class="compliance-bar" data-i18n="complianceNote">
+        <span><strong>Data License Compliance:</strong> Pre-rendered 2D qualitative figures are provided strictly as paper illustrations (zero UrbanBIS, SensatUrban, HRHD-HK, or SUM-Parts 3D point clouds redistributed). Stage 3 uses author-original MIT procedural 3D geometry.</span>
+        <span>Obtain raw datasets from their official repositories (UrbanBIS · SensatUrban · HRHD-HK · SUM-Parts).</span>
+      </div>
+    </section>
+
+    <footer>
+      <span data-i18n="footText">DA-OVMap · Density-adaptive projection for open-vocabulary 3D mapping (Neurocomputing Interactive Studio)</span>
+      <a href="https://github.com/xiaohesohandsome/DA-OVMap" target="_blank" rel="noopener" style="color:var(--teal);text-decoration:none;font-weight:700">github.com/xiaohesohandsome/DA-OVMap</a>
+    </footer>
+  </main>
+
+  <script src="webgl3d.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

@@ -1,0 +1,64 @@
+{
+  "sensaturban_13_classes": [
+    "ground",
+    "vegetation",
+    "building",
+    "wall",
+    "bridge",
+    "parking",
+    "rail",
+    "road",
+    "street furniture",
+    "car",
+    "footpath",
+    "bicycle",
+    "water"
+  ],
+  "prompts_13": [
+    "ground surface",
+    "vegetation such as grass, tree, or shrub",
+    "building facade or building roof",
+    "freestanding wall, fence, barrier, or retaining wall, not a building facade",
+    "bridge structure",
+    "parking area",
+    "railway rail or railroad track",
+    "traffic road or drivable street",
+    "street furniture such as street lamp, traffic sign, bollard, bench, or trash bin",
+    "car automobile vehicle",
+    "footpath or pedestrian sidewalk",
+    "bicycle",
+    "water surface"
+  ],
+  "prompt_templates": [
+    "a photo of {}",
+    "an aerial or oblique rendering of {}",
+    "{} in an urban scene"
+  ],
+  "class_groups": {
+    "common5": {
+      "names": ["Building", "Vegetation", "Ground", "Waterbody", "Vehicle"],
+      "groups": [[2], [1], [0, 5, 7, 10], [12], [9, 11]]
+    },
+    "urbanbis": {
+      "names": ["ground", "vegetation", "water", "bridge", "vehicle", "boat", "building"],
+      "groups": [[0, 3, 5, 6, 7, 8, 10], [1], [12], [4], [9, 11], [], [2]],
+      "supported_6": [0, 1, 2, 3, 4, 6]
+    },
+    "hrhd_hk": {
+      "names": ["Building", "Vegetation", "Road", "Waterbody", "Facility", "Terrain", "Vehicle"],
+      "groups": [[2], [1], [5, 7, 10], [12], [3, 4, 6, 8], [0], [9, 11]]
+    },
+    "sensaturban": {
+      "names": ["ground", "vegetation", "building", "wall", "bridge", "parking", "rail", "road", "street furniture", "car", "footpath", "bicycle", "water"],
+      "groups": [[0], [1], [2], [3], [4], [5], [6], [7], [8], [9], [10], [11], [12]]
+    }
+  },
+  "free_text_retrieval_queries": [
+    {"id": "Q1", "phrase": "red brick pitched roof", "target_common5": "Building"},
+    {"id": "Q2", "phrase": "parked passenger car", "target_common5": "Vehicle"},
+    {"id": "Q3", "phrase": "asphalt road intersection", "target_common5": "Ground"},
+    {"id": "Q4", "phrase": "dense urban tree canopy", "target_common5": "Vegetation"},
+    {"id": "Q5", "phrase": "river canal waterbody", "target_common5": "Waterbody"},
+    {"id": "Q6", "phrase": "high-rise glass building facade", "target_common5": "Building"}
+  ]
+}

@@ -1,0 +1,78 @@
+{
+  "method": "DA-OVMap",
+  "paper_title": "Density-adaptive projection for open-vocabulary 3D mapping",
+  "journal": "Neurocomputing",
+  "version": "1.0.0",
+  "stage1_projection": {
+    "probe_azimuth_deg": 0.0,
+    "probe_elevation_deg": 45.0,
+    "reference_grid_h_m": 0.25,
+    "closing_radius_m": 1.0,
+    "target_occupancy_eta": 0.90,
+    "candidate_scales_m": [0.10, 0.15, 0.20, 0.25, 0.35, 0.50],
+    "gsd_cap_m": 0.50,
+    "global_views": 12,
+    "global_gsd_m": 0.25,
+    "global_fill_mode": "raw",
+    "local_tile_grid": [4, 4],
+    "local_tile_overlap_m": 4.0,
+    "max_local_views": 56,
+    "total_default_views_M": 68,
+    "local_fill_mode": "zero_overwrite",
+    "local_fill_radius_px": 1,
+    "background_rgb": [123, 117, 104],
+    "default_2d_model": "SegEarth-OV (CLIP ViT-B/16 + JBUOne)"
+  },
+  "stage2_distillation": {
+    "backbone": "Point Transformer V3 (PTv3)",
+    "fine_voxel_size_m": 0.25,
+    "input_channels": 7,
+    "input_description": "normalized RGB (3) + relative height (1) + outward unit surface normal (3)",
+    "embedding_dim": 768,
+    "text_encoder": "OpenCLIP ViT-L/14@336",
+    "source_blocks": [
+      "birmingham_block_7",
+      "birmingham_block_10",
+      "birmingham_block_11",
+      "birmingham_block_12",
+      "birmingham_block_13"
+    ],
+    "training_steps": 1800,
+    "crop_voxels": 128,
+    "cap_voxels": 8192,
+    "kl_teacher_beta": 1.5,
+    "kl_student_tau": 100.0,
+    "visual_loss_lambda": 25.0,
+    "optimizer": "AdamW (backbone lr=6e-4, head lr=2e-3, wd=0.02, OneCycleLR)",
+    "seeds": [6400, 6401, 6402]
+  },
+  "stage3_fusion": {
+    "map_voxel_size_m": 0.50,
+    "calibration_temperature_T": 0.02,
+    "softmax_inv_temp": 50.0,
+    "visible_3d_weight_alpha": 0.60,
+    "visible_2d_weight": 0.40,
+    "distance_decay_sigma_m": 20.0,
+    "distance_decay_formula": "gamma(d_v) = b * (1 + exp(-(d_v / sigma)^2))",
+    "base_b_by_benchmark": {
+      "urbanbis": 0.150,
+      "hrhd_hk": 0.075,
+      "external_shared_cambridge_helsinki": 0.100
+    },
+    "distance_bins_m": [
+      {"label": "[0, 2)", "lo": 0.0, "hi": 2.0},
+      {"label": "[2, 5)", "lo": 2.0, "hi": 5.0},
+      {"label": "[5, 15)", "lo": 5.0, "hi": 15.0},
+      {"label": "[15, +inf)", "lo": 15.0, "hi": null}
+    ]
+  },
+  "checkpoints_v1_0_0": {
+    "release_tag": "v1.0.0",
+    "base_url": "https://github.com/xiaohesohandsome/DA-OVMap/releases/download/v1.0.0",
+    "files": {
+      "s2_feat_seed6400.pth": "864fcc94dd6e2bb789e4b52a8d7016c9086eebc26a3011eed10a75ac9cb53d85",
+      "s2_feat_seed6401.pth": "e6276bf9aed50f3d5c93d51b015ce9d24eb5c0d44152b00ece86eaf7443537ca",
+      "s2_feat_seed6402.pth": "3899604123189e2dd11204aabd2722da8c03507103727f0f34c571234deb1664"
+    }
+  }
+}
