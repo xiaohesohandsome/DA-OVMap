@@ -666,6 +666,18 @@
     }
 
     _bindVisibility() {
+      if (typeof ResizeObserver !== "undefined") {
+        const ro = new ResizeObserver(() => {
+          if (this.cloud && this.canvas.clientWidth > 0 && this.canvas.clientHeight > 0) {
+            this.renderOnce();
+          }
+        });
+        ro.observe(this.canvas);
+      } else {
+        window.addEventListener("resize", () => {
+          if (this.cloud) this.renderOnce();
+        });
+      }
       if (typeof IntersectionObserver === "undefined") return;
       const io = new IntersectionObserver(
         (entries) => {

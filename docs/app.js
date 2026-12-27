@@ -495,8 +495,8 @@
     function drawTurntableFrame(ts) {
       if (heroState.localMode) return;
       const rect = cv.getBoundingClientRect();
-      const logW = Math.max(320, Math.round(rect.width || 1200));
-      const logH = Math.max(260, Math.round(rect.height || 540));
+      const logW = Math.max(240, Math.round(rect.width || 1200));
+      const logH = Math.max(220, Math.round(rect.height || 500));
       const { ctx, W, H } = setupHiDPICanvas(cv, logW, logH);
 
       const bg = ctx.createRadialGradient(W * 0.5, H * 0.5, 40, W * 0.5, H * 0.5, Math.max(W, H) * 0.65);
@@ -511,6 +511,11 @@
       const im = entry.loaded ? entry.img : lastLoadedImg;
       if (entry.loaded) lastLoadedImg = entry.img;
 
+      const vp = cv.parentElement;
+      const hudTl = vp && vp.querySelector(".hud-tl");
+      const hudBl = vp && vp.querySelector(".hud-bl");
+      const isDocked = hudTl ? getComputedStyle(hudTl).position !== "absolute" : false;
+
       if (im && im.naturalWidth > 0) {
         const canSpotlight =
           heroState.queryClass >= 0 &&
@@ -518,9 +523,16 @@
           (heroState.mode === 3 || heroState.mode === 4 || heroState.mode === 5 || heroState.mode === 6 || heroState.mode === 7);
         const drawSrc = canSpotlight ? getSpotlightCanvas(im, rel, heroState.queryClass) : im;
 
-        const padT = 36, padB = 40, padX = 18;
-        const availW = Math.max(200, W - padX * 2);
-        const availH = Math.max(180, H - padT - padB);
+        let padT = 26, padB = 12, padX = 10;
+        if (!isDocked) {
+          const tlH = hudTl ? hudTl.offsetHeight : 0;
+          const blH = hudBl ? hudBl.offsetHeight : 0;
+          padT = tlH > 54 ? Math.min(108, tlH + 16) : 36;
+          padB = Math.max(40, Math.min(116, blH ? blH + 14 : 40));
+          padX = 18;
+        }
+        const availW = Math.max(180, W - padX * 2);
+        const availH = Math.max(150, H - padT - padB);
         const scale = Math.min(availW / im.naturalWidth, availH / im.naturalHeight);
         const dw = Math.round(im.naturalWidth * scale);
         const dh = Math.round(im.naturalHeight * scale);
@@ -843,6 +855,10 @@
     });
 
     window.addEventListener("resize", () => drawTurntableFrame(performance.now()));
+    if (typeof ResizeObserver !== "undefined") {
+      const heroRo = new ResizeObserver(() => drawTurntableFrame(performance.now()));
+      heroRo.observe(cv);
+    }
     window.redrawHeroTurntable = () => drawTurntableFrame(performance.now());
 
     preloadRing(heroState.scene, heroState.elev, heroState.mode);
@@ -1504,21 +1520,25 @@
 
     function renderOcc() {
       const rect = cv.getBoundingClientRect();
-      const logW = Math.max(320, Math.round(rect.width || 620));
-      const logH = Math.max(360, Math.round(rect.height || 540));
+      const logW = Math.max(240, Math.round(rect.width || 620));
+      const logH = Math.max(240, Math.round(rect.height || 500));
       const { ctx, W, H } = setupHiDPICanvas(cv, logW, logH);
 
       ctx.fillStyle = "#f1f5f9";
       ctx.fillRect(0, 0, W, H);
 
-      const hudTop = cv.parentElement && cv.parentElement.querySelector(".hud-tl");
-      const topPad = hudTop ? Math.max(56, hudTop.offsetHeight + 18) : (occState.step === "delta" ? 96 : 56);
+      const vp = cv.parentElement;
+      const hudTop = vp && vp.querySelector(".hud-tl");
+      const hudBot = vp && vp.querySelector(".hud-bl");
+      const isDocked = hudTop ? getComputedStyle(hudTop).position !== "absolute" : false;
+      const topPad = isDocked ? 10 : (hudTop ? Math.max(56, hudTop.offsetHeight + 18) : (occState.step === "delta" ? 96 : 56));
+      const padB = isDocked ? 10 : (hudBot ? Math.max(66, hudBot.offsetHeight + 18) : 78);
       const drawContained = (im) => {
         if (!im || !(im.naturalWidth || im.width)) return null;
         const iw = im.naturalWidth || im.width;
         const ih = im.naturalHeight || im.height;
-        const padB = 78, padX = 12;
-        const aw = W - padX * 2, ah = H - topPad - padB;
+        const padX = isDocked ? 8 : 12;
+        const aw = Math.max(140, W - padX * 2), ah = Math.max(140, H - topPad - padB);
         const s = Math.min(aw / iw, ah / ih);
         const dw = Math.round(iw * s), dh = Math.round(ih * s);
         const dx = Math.round((W - dw) * 0.5), dy = Math.round(topPad + (ah - dh) * 0.5);
@@ -1537,30 +1557,37 @@
           drawContained(imA);
           ctx.restore();
 
+          const lineTop = isDocked ? 8 : Math.max(44, topPad - 6);
+          const lineBot = isDocked ? H - 8 : H - Math.max(58, padB - 6);
           ctx.strokeStyle = "#0f172a"; ctx.lineWidth = 3;
-          ctx.beginPath(); ctx.moveTo(sx, 50); ctx.lineTo(sx, H - 72); ctx.stroke();
+          ctx.beginPath(); ctx.moveTo(sx, lineTop); ctx.lineTo(sx, lineBot); ctx.stroke();
           ctx.strokeStyle = "#ffffff"; ctx.lineWidth = 1.6;
-          ctx.beginPath(); ctx.moveTo(sx, 50); ctx.lineTo(sx, H - 72); ctx.stroke();
+          ctx.beginPath(); ctx.moveTo(sx, lineTop); ctx.lineTo(sx, lineBot); ctx.stroke();
 
-          const ky = (50 + H - 72) * 0.5;
+          const ky = (lineTop + lineBot) * 0.5;
           ctx.fillStyle = "#2dd4bf"; ctx.beginPath(); ctx.arc(sx, ky, 15, 0, Math.PI * 2); ctx.fill();
           ctx.strokeStyle = "#ffffff"; ctx.lineWidth = 2.2; ctx.stroke();
           ctx.fillStyle = "#04201d"; ctx.font = "700 13px sans-serif"; ctx.textAlign = "center";
           ctx.fillText("⇆", sx, ky + 4.5); ctx.textAlign = "left";
 
-          const ty = box ? Math.max(58, box.dy + 8) : 60;
-          ctx.font = "700 11px 'Segoe UI', 'PingFang SC', sans-serif";
-          const lTxt = lang === "zh" ? "纯 3D 局部准确率 · 70.47%" : "3D-Only ROI Acc · 70.47%";
-          const lw = ctx.measureText(lTxt).width + 16;
-          rrect(ctx, 14, ty, lw, 24, 6);
+          const compactBadge = W < 490;
+          const ty = box ? Math.max(lineTop + 6, box.dy + 8) : lineTop + 8;
+          ctx.font = compactBadge ? "700 10.2px 'Segoe UI', 'PingFang SC', sans-serif" : "700 11px 'Segoe UI', 'PingFang SC', sans-serif";
+          const lTxt = compactBadge
+            ? (lang === "zh" ? "纯 3D · 70.5%" : "3D-Only · 70.5%")
+            : (lang === "zh" ? "纯 3D 局部准确率 · 70.47%" : "3D-Only ROI Acc · 70.47%");
+          const lw = ctx.measureText(lTxt).width + 14;
+          rrect(ctx, 10, ty, lw, 23, 6);
           ctx.fillStyle = "rgba(180, 42, 38, 0.90)"; ctx.fill();
-          ctx.fillStyle = "#fff"; ctx.fillText(lTxt, 22, ty + 15.5);
+          ctx.fillStyle = "#fff"; ctx.fillText(lTxt, 17, ty + 15);
 
-          const rTxt = lang === "zh" ? "DA-OVMap 局部准确率 · 90.40% (+19.93pp)" : "DA-OVMap ROI Acc · 90.40% (+19.93 pp)";
-          const rw = ctx.measureText(rTxt).width + 16;
-          rrect(ctx, W - rw - 14, ty, rw, 24, 6);
+          const rTxt = compactBadge
+            ? (lang === "zh" ? "DA-OVMap · 90.4%" : "DA-OVMap · 90.4%")
+            : (lang === "zh" ? "DA-OVMap 局部准确率 · 90.40% (+19.93pp)" : "DA-OVMap ROI Acc · 90.40% (+19.93 pp)");
+          const rw = ctx.measureText(rTxt).width + 14;
+          rrect(ctx, W - rw - 10, ty, rw, 23, 6);
           ctx.fillStyle = "rgba(13, 148, 136, 0.92)"; ctx.fill();
-          ctx.fillStyle = "#fff"; ctx.fillText(rTxt, W - rw - 6, ty + 15.5);
+          ctx.fillStyle = "#fff"; ctx.fillText(rTxt, W - rw - 3, ty + 15);
         }
       } else if (occState.step === "delta") {
         if (imgs.delta) {
@@ -1625,6 +1652,10 @@
     });
 
     window.addEventListener("resize", renderOcc);
+    if (typeof ResizeObserver !== "undefined") {
+      const occRo = new ResizeObserver(() => renderOcc());
+      occRo.observe(cv);
+    }
     window.updateOccCaption = () => { updateOccCaption(); renderOcc(); };
     setOccStep("curtain");
   }
